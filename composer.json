@@ -5,19 +5,18 @@
     "license": "MIT",
     "require": {
         "php": "^8.5",
-        "nyholm/psr7": "^1.8",
         "psr/http-message": "^2.0",
         "psr/http-factory": "^1.1"
+    },
+    "require-dev": {
+        "marclang64/php-tooling": "2.0.0",
+        "nyholm/psr7": "^1.8"
     },
     "repositories": [
         {
             "name": "php-tooling",
             "type": "vcs",
             "url": "https://github.com/marclang64/php-tooling.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/marclang64/php-tooling"
         }
     ],
     "scripts": {
@@ -39,8 +38,5 @@
         }
     },
     "minimum-stability": "stable",
-    "prefer-stable": true,
-    "require-dev": {
-        "marclang64/php-tooling": "2.0.0"
-    }
+    "prefer-stable": true
 }
