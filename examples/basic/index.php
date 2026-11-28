@@ -5,11 +5,25 @@ declare(strict_types=1);
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
 use Kern\Routing\Router;
+use Nyholm\Psr7\Factory\Psr17Factory;
+use Nyholm\Psr7\ServerRequest;
+use Psr\Http\Message\ResponseInterface;
+
+$factory = new Psr17Factory();
 
 $router = new Router();
-$router->get('/', fn() => 'Welcome to kern!');
-$router->post('/about', fn() => 'About kern');
 
-echo $router->dispatch('GET', '/') . '<br>';
-echo $router->dispatch('post', '/about') . '<br>';
-echo $router->dispatch('GET', '/404') . '<br>';
+$router->get('/', function () use ($factory): ResponseInterface {
+    $response = $factory->createResponse(200);
+    $response->getBody()->write('Welcome to Kern!');
+    $response = $response->withHeader('Content-Type', 'text/plain');
+
+    return $response;
+});
+
+$requestHome = new ServerRequest('GET', '/');
+$response = $router->dispatch($requestHome);
+
+echo $response->getStatusCode() . PHP_EOL;
+echo $response->getHeaderLine('Content-Type') . PHP_EOL;
+echo (string) $response->getBody() . PHP_EOL;

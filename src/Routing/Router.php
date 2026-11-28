@@ -6,6 +6,8 @@ namespace Kern\Routing;
 
 use Kern\Routing\Exceptions\DuplicateRouteException;
 use Kern\Routing\Exceptions\RouteNotFoundException;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 
 final class Router
 {
@@ -22,9 +24,10 @@ final class Router
         $this->addRoute('POST', $path, $handler);
     }
 
-    public function dispatch(string $method, string $path): string
+    public function dispatch(ServerRequestInterface $request): ResponseInterface
     {
-        $method = strtoupper($method);
+        $method = strtoupper($request->getMethod());
+        $path = $request->getUri()->getPath();
         $handler = $this->routes[$method][$path] ?? null;
 
         if ($handler === null) {
