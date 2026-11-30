@@ -120,4 +120,29 @@ final class ServerRequestCreatorTest extends TestCase
 
         $creator->createFromArray($server);
     }
+
+    public function testCreatesServerRequestFromGlobals(): void
+    {
+        $originalServer = $_SERVER;
+
+        $factory = new Psr17Factory();
+        $creator = new ServerRequestCreator($factory);
+
+        $serverParams = [
+            'REQUEST_METHOD' => 'GET',
+            'REQUEST_URI' => '/about',
+        ];
+
+        try {
+            $_SERVER = $serverParams;
+
+            $request = $creator->createFromGlobals();
+
+            self::assertSame('GET', $request->getMethod());
+            self::assertSame('/about', $request->getUri()->getPath());
+            self::assertSame($serverParams, $request->getServerParams());
+        } finally {
+            $_SERVER = $originalServer;
+        }
+    }
 }
