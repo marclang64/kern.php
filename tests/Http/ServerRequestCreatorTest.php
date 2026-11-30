@@ -1,0 +1,123 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kern\Tests\Http;
+
+use Kern\Http\Exceptions\InvalidServerParametersException;
+use Kern\Http\ServerRequestCreator;
+use Nyholm\Psr7\Factory\Psr17Factory;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class ServerRequestCreatorTest extends TestCase
+{
+    public function testCreatesServerRequestFromArray(): void
+    {
+        $factory = new Psr17Factory();
+        $creator = new ServerRequestCreator($factory);
+
+        $server = [
+            'REQUEST_METHOD' => 'GET',
+            'REQUEST_URI' => '/about',
+        ];
+
+        $request = $creator->createFromArray($server);
+
+        self::assertSame('GET', $request->getMethod());
+        self::assertSame('/about', $request->getUri()->getPath());
+    }
+
+    public function testPreservesServerParameters(): void
+    {
+        $factory = new Psr17Factory();
+        $creator = new ServerRequestCreator($factory);
+
+        $server = [
+            'REQUEST_METHOD' => 'GET',
+            'REQUEST_URI' => '/about',
+            'SERVER_NAME' => 'localhost',
+            'SERVER_PORT' => '8000',
+            'REMOTE_ADDR' => '127.0.0.1',
+        ];
+
+        $request = $creator->createFromArray($server);
+
+        self::assertSame($server, $request->getServerParams());
+    }
+
+    public function testMissingRequestMethodThrowsException(): void
+    {
+        $factory = new Psr17Factory();
+        $creator = new ServerRequestCreator($factory);
+
+        $server = [
+            'REQUEST_URI' => '/about',
+        ];
+
+        $this->expectException(InvalidServerParametersException::class);
+        $this->expectExceptionMessageIsOrContains("Server parameter 'REQUEST_METHOD' is missing or invalid.");
+
+        $creator->createFromArray($server);
+    }
+
+    public function testMissingRequestUriThrowsException(): void
+    {
+        $factory = new Psr17Factory();
+        $creator = new ServerRequestCreator($factory);
+
+        $server = [
+            'REQUEST_METHOD' => 'GET',
+        ];
+
+        $this->expectException(InvalidServerParametersException::class);
+        $this->expectExceptionMessageIsOrContains("Server parameter 'REQUEST_URI' is missing or invalid.");
+
+        $creator->createFromArray($server);
+    }
+
+    /**
+     * @return array<string, array{string, mixed}>
+     */
+    public static function invalidServerParameterProvider(): array
+    {
+        $data = [];
+
+        $parameters = ['REQUEST_METHOD', 'REQUEST_URI'];
+
+        $values = [
+            'null' => null,
+            'integer' => 123,
+            'array' => [],
+            'empty string' => '',
+            'whitespace' => ' ',
+        ];
+
+        foreach ($parameters as $parameter) {
+            foreach ($values as $name => $value) {
+                $data["{$parameter} - {$name}"] = [$parameter, $value];
+            }
+        }
+
+        return $data;
+    }
+
+    #[DataProvider('invalidServerParameterProvider')]
+    public function testInvalidRequestThrowsException(string $parameter, mixed $value): void
+    {
+        $factory = new Psr17Factory();
+        $creator = new ServerRequestCreator($factory);
+
+        $server = [
+            'REQUEST_METHOD' => 'GET',
+            'REQUEST_URI' =>  '/about',
+        ];
+
+        $server[$parameter] = $value;
+
+        $this->expectException(InvalidServerParametersException::class);
+        $this->expectExceptionMessageIsOrContains("Server parameter '$parameter' is missing or invalid.");
+
+        $creator->createFromArray($server);
+    }
+}
