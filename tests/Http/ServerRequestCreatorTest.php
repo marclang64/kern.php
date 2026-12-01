@@ -77,6 +77,8 @@ final class ServerRequestCreatorTest extends TestCase
     }
 
     /**
+     * Provides invalid values for each required server parameter.
+     *
      * @return array<string, array{string, mixed}>
      */
     public static function invalidServerParameterProvider(): array
@@ -103,14 +105,14 @@ final class ServerRequestCreatorTest extends TestCase
     }
 
     #[DataProvider('invalidServerParameterProvider')]
-    public function testInvalidRequestThrowsException(string $parameter, mixed $value): void
+    public function testInvalidServerParameterThrowsException(string $parameter, mixed $value): void
     {
         $factory = new Psr17Factory();
         $creator = new ServerRequestCreator($factory);
 
         $server = [
             'REQUEST_METHOD' => 'GET',
-            'REQUEST_URI' =>  '/about',
+            'REQUEST_URI' => '/about',
         ];
 
         $server[$parameter] = $value;
@@ -142,6 +144,7 @@ final class ServerRequestCreatorTest extends TestCase
             self::assertSame('/about', $request->getUri()->getPath());
             self::assertSame($serverParams, $request->getServerParams());
         } finally {
+            // Restore global state to prevent interference with other tests.
             $_SERVER = $originalServer;
         }
     }

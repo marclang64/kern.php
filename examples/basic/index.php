@@ -21,9 +21,11 @@ $router->get('/', function () use ($factory): ResponseInterface {
     return $response;
 });
 
+// Simulate a request without reading PHP superglobals.
 $requestHome = new ServerRequest('GET', '/');
 $response = $router->dispatch($requestHome);
 
+// Inspect the response rather than emit an HTTP response.
 echo $response->getStatusCode() . PHP_EOL;
 echo $response->getHeaderLine('Content-Type') . PHP_EOL;
 echo (string) $response->getBody() . PHP_EOL;
