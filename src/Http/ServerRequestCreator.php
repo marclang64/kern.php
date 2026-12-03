@@ -16,29 +16,31 @@ final class ServerRequestCreator
     public function __construct(private readonly ServerRequestFactoryInterface $factory) {}
 
     /**
-     * Creates a request using REQUEST_METHOD and REQUEST_URI,
-     * preserving the supplied server parameters.
+     * Creates a request from server and query parameters.
      *
      * @param array<string, mixed> $server
+     * @param array<array-key, mixed> $queryParams
      * @throws InvalidServerParametersException If a required parameter is missing or invalid.
      */
-    public function createFromArray(array $server): ServerRequestInterface
+    public function createFromArray(array $server, array $queryParams = []): ServerRequestInterface
     {
-        return $this->factory->createServerRequest(
+        $request = $this->factory->createServerRequest(
             $this->getRequiredParameter($server, 'REQUEST_METHOD'),
             $this->getRequiredParameter($server, 'REQUEST_URI'),
             $server
         );
+
+        return $request->withQueryParams($queryParams);
     }
 
     /**
-     * Creates a request from the current $_SERVER superglobal.
+     * Creates a request from the current PHP superglobals.
      *
      * @throws InvalidServerParametersException If a required parameter is missing or invalid.
      */
     public function createFromGlobals(): ServerRequestInterface
     {
-        return $this->createFromArray($_SERVER);
+        return $this->createFromArray($_SERVER, $_GET);
     }
 
     /**

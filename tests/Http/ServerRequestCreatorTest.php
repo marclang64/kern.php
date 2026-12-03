@@ -126,26 +126,70 @@ final class ServerRequestCreatorTest extends TestCase
     public function testCreatesServerRequestFromGlobals(): void
     {
         $originalServer = $_SERVER;
+        $originalGet = $_GET;
 
         $factory = new Psr17Factory();
         $creator = new ServerRequestCreator($factory);
 
         $serverParams = [
             'REQUEST_METHOD' => 'GET',
-            'REQUEST_URI' => '/about',
+            'REQUEST_URI' => '/about?category=games&page=2',
+        ];
+
+        $queryParams = [
+            'category' => 'games',
+            'page' => '2',
         ];
 
         try {
             $_SERVER = $serverParams;
+            $_GET = $queryParams;
 
             $request = $creator->createFromGlobals();
 
             self::assertSame('GET', $request->getMethod());
             self::assertSame('/about', $request->getUri()->getPath());
             self::assertSame($serverParams, $request->getServerParams());
+            self::assertSame($queryParams, $request->getQueryParams());
         } finally {
             // Restore global state to prevent interference with other tests.
             $_SERVER = $originalServer;
+            $_GET = $originalGet;
         }
+    }
+
+    public function testCreatesServerRequestWithQueryParams(): void
+    {
+        $factory = new Psr17Factory();
+        $creator = new ServerRequestCreator($factory);
+
+        $server = [
+            'REQUEST_METHOD' => 'GET',
+            'REQUEST_URI' => '/products?category=games&page=2',
+        ];
+
+        $queryParams = [
+            'category' => 'games',
+            'page' => '2',
+        ];
+
+        $request = $creator->createFromArray($server, $queryParams);
+
+        self::assertSame($queryParams, $request->getQueryParams());
+    }
+
+    public function testCreatesServerRequestWithoutQueryParams(): void
+    {
+        $factory = new Psr17Factory();
+        $creator = new ServerRequestCreator($factory);
+
+        $server = [
+            'REQUEST_METHOD' => 'GET',
+            'REQUEST_URI' => '/products',
+        ];
+
+        $request = $creator->createFromArray($server);
+
+        self::assertSame([], $request->getQueryParams());
     }
 }
