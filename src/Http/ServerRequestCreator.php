@@ -16,13 +16,14 @@ final class ServerRequestCreator
     public function __construct(private readonly ServerRequestFactoryInterface $factory) {}
 
     /**
-     * Creates a request from server and query parameters.
+     * Creates a server request from the supplied request data.
      *
      * @param array<string, mixed> $server
      * @param array<array-key, mixed> $queryParams
+     * @param array<array-key, mixed> $cookieParams
      * @throws InvalidServerParametersException If a required parameter is missing or invalid.
      */
-    public function createFromArray(array $server, array $queryParams = []): ServerRequestInterface
+    public function createFromArray(array $server, array $queryParams = [], array $cookieParams = []): ServerRequestInterface
     {
         $request = $this->factory->createServerRequest(
             $this->getRequiredParameter($server, 'REQUEST_METHOD'),
@@ -30,7 +31,9 @@ final class ServerRequestCreator
             $server
         );
 
-        return $request->withQueryParams($queryParams);
+        return $request
+            ->withQueryParams($queryParams)
+            ->withCookieParams($cookieParams);
     }
 
     /**
@@ -40,7 +43,7 @@ final class ServerRequestCreator
      */
     public function createFromGlobals(): ServerRequestInterface
     {
-        return $this->createFromArray($_SERVER, $_GET);
+        return $this->createFromArray($_SERVER, $_GET, $_COOKIE);
     }
 
     /**

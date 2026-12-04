@@ -127,6 +127,7 @@ final class ServerRequestCreatorTest extends TestCase
     {
         $originalServer = $_SERVER;
         $originalGet = $_GET;
+        $originalCookie = $_COOKIE;
 
         $factory = new Psr17Factory();
         $creator = new ServerRequestCreator($factory);
@@ -141,9 +142,15 @@ final class ServerRequestCreatorTest extends TestCase
             'page' => '2',
         ];
 
+        $cookieParams = [
+            'name' => 'john',
+            'timestamp' => '429094800',
+        ];
+
         try {
             $_SERVER = $serverParams;
             $_GET = $queryParams;
+            $_COOKIE = $cookieParams;
 
             $request = $creator->createFromGlobals();
 
@@ -151,10 +158,12 @@ final class ServerRequestCreatorTest extends TestCase
             self::assertSame('/about', $request->getUri()->getPath());
             self::assertSame($serverParams, $request->getServerParams());
             self::assertSame($queryParams, $request->getQueryParams());
+            self::assertSame($cookieParams, $request->getCookieParams());
         } finally {
             // Restore global state to prevent interference with other tests.
             $_SERVER = $originalServer;
             $_GET = $originalGet;
+            $_COOKIE = $originalCookie;
         }
     }
 
@@ -191,5 +200,40 @@ final class ServerRequestCreatorTest extends TestCase
         $request = $creator->createFromArray($server);
 
         self::assertSame([], $request->getQueryParams());
+    }
+
+    public function testCreatesServerRequestWithCookieParams(): void
+    {
+        $factory = new Psr17Factory();
+        $creator = new ServerRequestCreator($factory);
+
+        $server = [
+            'REQUEST_METHOD' => 'GET',
+            'REQUEST_URI' => '/about',
+        ];
+
+        $cookieParams = [
+            'name' => 'john',
+            'timestamp' => '429094800',
+        ];
+
+        $request = $creator->createFromArray($server, [], $cookieParams);
+
+        self::assertSame($cookieParams, $request->getCookieParams());
+    }
+
+    public function testCreatesServerRequestWithoutCookieParams(): void
+    {
+        $factory = new Psr17Factory();
+        $creator = new ServerRequestCreator($factory);
+
+        $server = [
+            'REQUEST_METHOD' => 'GET',
+            'REQUEST_URI' => '/about',
+        ];
+
+        $request = $creator->createFromArray($server);
+
+        self::assertSame([], $request->getCookieParams());
     }
 }
