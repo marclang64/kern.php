@@ -56,9 +56,7 @@ final class ServerRequestCreatorTest extends TestCase
         ];
 
         $this->expectException(InvalidServerParametersException::class);
-        $this->expectExceptionMessageIsOrContains(
-            "Server parameter 'REQUEST_METHOD' is missing or invalid.",
-        );
+        $this->expectExceptionMessageIsOrContains("Server parameter 'REQUEST_METHOD' is missing or invalid.");
 
         $creator->createFromArray($server);
     }
@@ -73,9 +71,7 @@ final class ServerRequestCreatorTest extends TestCase
         ];
 
         $this->expectException(InvalidServerParametersException::class);
-        $this->expectExceptionMessageIsOrContains(
-            "Server parameter 'REQUEST_URI' is missing or invalid.",
-        );
+        $this->expectExceptionMessageIsOrContains("Server parameter 'REQUEST_URI' is missing or invalid.");
 
         $creator->createFromArray($server);
     }
@@ -122,9 +118,7 @@ final class ServerRequestCreatorTest extends TestCase
         $server[$parameter] = $value;
 
         $this->expectException(InvalidServerParametersException::class);
-        $this->expectExceptionMessageIsOrContains(
-            "Server parameter '$parameter' is missing or invalid.",
-        );
+        $this->expectExceptionMessageIsOrContains("Server parameter '$parameter' is missing or invalid.");
 
         $creator->createFromArray($server);
     }
@@ -311,5 +305,121 @@ final class ServerRequestCreatorTest extends TestCase
         $request = $creator->createFromArray($server);
 
         self::assertNull($request->getParsedBody());
+    }
+
+    /**
+     * Provides test cases for parsed body resolution.
+     *
+     * @return array<string, array{
+     *     string,
+     *     mixed,
+     *     array<array-key, mixed>,
+     *     array<array-key, mixed>|null
+     * }>
+     */
+    public static function parsedBodyProvider(): array
+    {
+        return [
+            'urlencoded form' => [
+                'POST',
+                'application/x-www-form-urlencoded',
+                ['username' => 'john'],
+                ['username' => 'john'],
+            ],
+            'multipart form' => [
+                'POST',
+                'multipart/form-data',
+                ['username' => 'john'],
+                ['username' => 'john'],
+            ],
+            'multipart form with boundary' => [
+                'POST',
+                'multipart/form-data; boundary=ABC',
+                ['username' => 'john'],
+                ['username' => 'john'],
+            ],
+            'uppercase content type' => [
+                'POST',
+                'APPLICATION/X-WWW-FORM-URLENCODED',
+                ['username' => 'john'],
+                ['username' => 'john'],
+            ],
+            'json request' => [
+                'POST',
+                'application/json',
+                [],
+                null,
+            ],
+            'missing content type' => [
+                'POST',
+                null,
+                [],
+                null,
+            ],
+            'invalid content type' => [
+                'POST',
+                123,
+                [],
+                null,
+            ],
+            'get request with form content type' => [
+                'GET',
+                'application/x-www-form-urlencoded',
+                ['username' => 'john'],
+                null,
+            ],
+            'empty form' => [
+                'POST',
+                'application/x-www-form-urlencoded',
+                [],
+                [],
+            ]
+        ];
+    }
+
+    /**
+     * @param array<array-key, mixed> $post
+     * @param array<array-key, mixed>|null $expectedParsedBody
+     */
+    #[DataProvider('parsedBodyProvider')]
+    public function testResolvesParsedBodyFromGlobals(
+        string $method,
+        mixed $contentType,
+        array $post,
+        ?array $expectedParsedBody,
+    ): void {
+        $originalServer = $_SERVER;
+        $originalGet = $_GET;
+        $originalCookie = $_COOKIE;
+        $originalPost = $_POST;
+
+        $factory = new Psr17Factory();
+        $creator = new ServerRequestCreator($factory);
+
+        $serverParams = [
+            'REQUEST_METHOD' => $method,
+            'REQUEST_URI' => '/login',
+        ];
+
+        if ($contentType !== null) {
+            $serverParams['CONTENT_TYPE'] = $contentType;
+        }
+
+        try {
+            $_SERVER = $serverParams;
+            $_GET = [];
+            $_COOKIE = [];
+            $_POST = $post;
+
+            $request = $creator->createFromGlobals();
+
+            self::assertSame($expectedParsedBody, $request->getParsedBody());
+        } finally {
+            // Restore global state to prevent interference with other tests.
+            $_SERVER = $originalServer;
+            $_GET = $originalGet;
+            $_COOKIE = $originalCookie;
+            $_POST = $originalPost;
+        }
     }
 }
