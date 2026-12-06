@@ -21,19 +21,25 @@ final class ServerRequestCreator
      * @param array<string, mixed> $server
      * @param array<array-key, mixed> $queryParams
      * @param array<array-key, mixed> $cookieParams
+     * @param array<array-key, mixed>|object|null $parsedBody
      * @throws InvalidServerParametersException If a required parameter is missing or invalid.
      */
-    public function createFromArray(array $server, array $queryParams = [], array $cookieParams = []): ServerRequestInterface
-    {
+    public function createFromArray(
+        array $server,
+        array $queryParams = [],
+        array $cookieParams = [],
+        array|object|null $parsedBody = null,
+    ): ServerRequestInterface {
         $request = $this->factory->createServerRequest(
             $this->getRequiredParameter($server, 'REQUEST_METHOD'),
             $this->getRequiredParameter($server, 'REQUEST_URI'),
-            $server
+            $server,
         );
 
         return $request
             ->withQueryParams($queryParams)
-            ->withCookieParams($cookieParams);
+            ->withCookieParams($cookieParams)
+            ->withParsedBody($parsedBody);
     }
 
     /**
@@ -43,7 +49,49 @@ final class ServerRequestCreator
      */
     public function createFromGlobals(): ServerRequestInterface
     {
-        return $this->createFromArray($_SERVER, $_GET, $_COOKIE);
+        return $this->createFromArray(
+            $_SERVER,
+            $_GET,
+            $_COOKIE,
+            $this->resolveParsedBody($_SERVER, $_POST),
+        );
+    }
+
+    /**
+     * Resolves the parsed body for supported POST form requests.
+     *
+     * @param array<string, mixed> $server
+     * @param array<array-key, mixed> $post
+     * @return array<array-key, mixed>|null
+     * @throws InvalidServerParametersException If the request method is missing or invalid.
+     */
+    private function resolveParsedBody(array $server, array $post): ?array
+    {
+        $method = strtoupper($this->getRequiredParameter($server, 'REQUEST_METHOD'));
+
+        if ($method !== 'POST') {
+            return null;
+        }
+
+        $contentType = $server['CONTENT_TYPE'] ?? '';
+
+        if (!is_string($contentType)) {
+            return null;
+        }
+
+        $contentType = strtolower(trim(explode(';', $contentType, 2)[0]));
+
+        if (
+            !in_array(
+                $contentType,
+                ['application/x-www-form-urlencoded', 'multipart/form-data'],
+                true,
+            )
+        ) {
+            return null;
+        }
+
+        return $post;
     }
 
     /**

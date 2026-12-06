@@ -56,7 +56,9 @@ final class ServerRequestCreatorTest extends TestCase
         ];
 
         $this->expectException(InvalidServerParametersException::class);
-        $this->expectExceptionMessageIsOrContains("Server parameter 'REQUEST_METHOD' is missing or invalid.");
+        $this->expectExceptionMessageIsOrContains(
+            "Server parameter 'REQUEST_METHOD' is missing or invalid.",
+        );
 
         $creator->createFromArray($server);
     }
@@ -71,7 +73,9 @@ final class ServerRequestCreatorTest extends TestCase
         ];
 
         $this->expectException(InvalidServerParametersException::class);
-        $this->expectExceptionMessageIsOrContains("Server parameter 'REQUEST_URI' is missing or invalid.");
+        $this->expectExceptionMessageIsOrContains(
+            "Server parameter 'REQUEST_URI' is missing or invalid.",
+        );
 
         $creator->createFromArray($server);
     }
@@ -118,7 +122,9 @@ final class ServerRequestCreatorTest extends TestCase
         $server[$parameter] = $value;
 
         $this->expectException(InvalidServerParametersException::class);
-        $this->expectExceptionMessageIsOrContains("Server parameter '$parameter' is missing or invalid.");
+        $this->expectExceptionMessageIsOrContains(
+            "Server parameter '$parameter' is missing or invalid.",
+        );
 
         $creator->createFromArray($server);
     }
@@ -235,5 +241,75 @@ final class ServerRequestCreatorTest extends TestCase
         $request = $creator->createFromArray($server);
 
         self::assertSame([], $request->getCookieParams());
+    }
+
+    public function testCreatesServerRequestWithArrayParsedBody(): void
+    {
+        $factory = new Psr17Factory();
+        $creator = new ServerRequestCreator($factory);
+
+        $server = [
+            'REQUEST_METHOD' => 'POST',
+            'REQUEST_URI' => '/login',
+        ];
+
+        $parsedBody = [
+            'username' => 'john',
+            'password' => 'example',
+        ];
+
+        $request = $creator->createFromArray($server, parsedBody: $parsedBody);
+
+        self::assertSame($parsedBody, $request->getParsedBody());
+    }
+
+    public function testCreatesServerRequestWithObjectParsedBody(): void
+    {
+        $factory = new Psr17Factory();
+        $creator = new ServerRequestCreator($factory);
+
+        $server = [
+            'REQUEST_METHOD' => 'POST',
+            'REQUEST_URI' => '/login',
+        ];
+
+        $parsedBody = new \stdClass();
+        $parsedBody->username = 'john';
+
+        $request = $creator->createFromArray($server, parsedBody: $parsedBody);
+
+        self::assertSame($parsedBody, $request->getParsedBody());
+    }
+
+    public function testCreatesServerRequestWithEmptyParsedBody(): void
+    {
+        $factory = new Psr17Factory();
+        $creator = new ServerRequestCreator($factory);
+
+        $server = [
+            'REQUEST_METHOD' => 'POST',
+            'REQUEST_URI' => '/login',
+        ];
+
+        $parsedBody = [];
+
+        $request = $creator->createFromArray($server, parsedBody: $parsedBody);
+
+        self::assertSame($parsedBody, $request->getParsedBody());
+    }
+
+    public function testCreatesServerRequestWithoutParsedBody(): void
+    {
+        $factory = new Psr17Factory();
+        $creator = new ServerRequestCreator($factory);
+
+        $server = [
+            'REQUEST_METHOD' => 'POST',
+            'REQUEST_URI' => '/login',
+        ];
+
+        $request = $creator->createFromArray($server);
+
+        self::assertNull($request->getParsedBody());
     }
 }
