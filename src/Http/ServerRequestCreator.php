@@ -79,15 +79,15 @@ final class ServerRequestCreator
             return null;
         }
 
-        $contentType = strtolower(trim(explode(';', $contentType, 2)[0]));
+        $contentType = explode(';', $contentType, 2)[0];
+        $contentType = strtolower(trim($contentType));
 
-        if (
-            !in_array(
-                $contentType,
-                ['application/x-www-form-urlencoded', 'multipart/form-data'],
-                true,
-            )
-        ) {
+        $allowedContentTypes = [
+            'application/x-www-form-urlencoded',
+            'multipart/form-data',
+        ];
+
+        if (!in_array($contentType, $allowedContentTypes, true)) {
             return null;
         }
 
