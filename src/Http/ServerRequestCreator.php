@@ -36,10 +36,43 @@ final class ServerRequestCreator
             $server,
         );
 
+        foreach ($this->extractHeaders($server) as $name => $value) {
+            $request = $request->withHeader($name, $value);
+        }
+
         return $request
             ->withQueryParams($queryParams)
             ->withCookieParams($cookieParams)
             ->withParsedBody($parsedBody);
+    }
+
+    /**
+     * Extracts HTTP headers from PHP server parameters.
+     *
+     * @param array<string, mixed> $server
+     * @return array<string, string>
+     */
+    private function extractHeaders(array $server): array
+    {
+        $headers = [];
+
+        foreach ($server as $key => $value) {
+            if (!is_string($value)) {
+                continue;
+            }
+
+            if (str_starts_with($key, 'HTTP_')) {
+                $key = substr($key, 5);
+            } elseif (!in_array($key, ['CONTENT_TYPE', 'CONTENT_LENGTH'], true)) {
+                continue;
+            }
+
+            $key = str_replace('_', '-', $key);
+            $key = ucwords(strtolower($key), '-');
+            $headers[$key] = $value;
+        }
+
+        return $headers;
     }
 
     /**
@@ -53,7 +86,7 @@ final class ServerRequestCreator
             $_SERVER,
             $_GET,
             $_COOKIE,
-            $this->resolveParsedBody($_SERVER, $_POST),
+            $this->resolveParsedBody($_SERVER, $_POST)
         );
     }
 

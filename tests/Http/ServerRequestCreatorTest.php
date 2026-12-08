@@ -373,7 +373,7 @@ final class ServerRequestCreatorTest extends TestCase
                 'application/x-www-form-urlencoded',
                 [],
                 [],
-            ]
+            ],
         ];
     }
 
@@ -421,5 +421,122 @@ final class ServerRequestCreatorTest extends TestCase
             $_COOKIE = $originalCookie;
             $_POST = $originalPost;
         }
+    }
+
+    public function testCreatesServerRequestWithHeaders(): void
+    {
+        $factory = new Psr17Factory();
+        $creator = new ServerRequestCreator($factory);
+
+        $server = [
+            'REQUEST_METHOD' => 'GET',
+            'REQUEST_URI' => '/about',
+            'HTTP_HOST' => 'localhost:8000',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_USER_AGENT' => 'Mozilla/5.0',
+            'HTTP_X_HTTP_VERSION' => '1.1',
+        ];
+
+        $request = $creator->createFromArray($server);
+
+        self::assertSame($server['HTTP_HOST'], $request->getHeaderLine('Host'));
+        self::assertSame($server['HTTP_ACCEPT'], $request->getHeaderLine('Accept'));
+        self::assertSame($server['HTTP_USER_AGENT'], $request->getHeaderLine('User-Agent'));
+        self::assertSame($server['HTTP_X_HTTP_VERSION'], $request->getHeaderLine('X-Http-Version'));
+    }
+
+    public function testCreatesServerRequestWithContentHeaders(): void
+    {
+        $factory = new Psr17Factory();
+        $creator = new ServerRequestCreator($factory);
+
+        $server = [
+            'REQUEST_METHOD' => 'POST',
+            'REQUEST_URI' => '/login',
+            'CONTENT_TYPE' => 'application/json',
+            'CONTENT_LENGTH' => '128',
+        ];
+
+        $request = $creator->createFromArray($server);
+
+        self::assertSame($server['CONTENT_TYPE'], $request->getHeaderLine('Content-Type'));
+        self::assertSame($server['CONTENT_LENGTH'], $request->getHeaderLine('Content-Length'));
+    }
+
+    public function testIgnoresNonHeaderServerParameters(): void
+    {
+        $factory = new Psr17Factory();
+        $creator = new ServerRequestCreator($factory);
+
+        $server = [
+            'REQUEST_METHOD' => 'GET',
+            'REQUEST_URI' => '/about',
+            'SERVER_PORT' => '8000',
+            'SERVER_NAME' => 'localhost',
+            'REMOTE_ADDR' => '127.0.0.1',
+            'HTTP_ACCEPT' => 'application/json',
+        ];
+
+        $request = $creator->createFromArray($server);
+
+        self::assertFalse($request->hasHeader('Server-Port'));
+        self::assertFalse($request->hasHeader('Server-Name'));
+        self::assertFalse($request->hasHeader('Remote-Addr'));
+    }
+
+    public function testIgnoresNonStringHeaderValues(): void
+    {
+        $factory = new Psr17Factory();
+        $creator = new ServerRequestCreator($factory);
+
+        $server = [
+            'REQUEST_METHOD' => 'GET',
+            'REQUEST_URI' => '/about',
+            'HTTP_ACCEPT' => 123,
+            'HTTP_USER_AGENT' => null,
+            'HTTP_X_CUSTOM' => ['value'],
+            'HTTP_X_ENABLED' => true,
+        ];
+
+        $request = $creator->createFromArray($server);
+
+        self::assertFalse($request->hasHeader('Accept'));
+        self::assertFalse($request->hasHeader('User-Agent'));
+        self::assertFalse($request->hasHeader('X-Custom'));
+        self::assertFalse($request->hasHeader('X-Enabled'));
+    }
+
+    public function testCreatesServerRequestWithoutHeaders(): void
+    {
+        $factory = new Psr17Factory();
+        $creator = new ServerRequestCreator($factory);
+
+        $server = [
+            'REQUEST_METHOD' => 'GET',
+            'REQUEST_URI' => '/about',
+        ];
+
+        $request = $creator->createFromArray($server);
+
+        self::assertSame([], $request->getHeaders());
+    }
+
+    public function testPreservesHeaderValues(): void
+    {
+        $factory = new Psr17Factory();
+        $creator = new ServerRequestCreator($factory);
+
+        $server = [
+            'REQUEST_METHOD' => 'GET',
+            'REQUEST_URI' => '/about',
+            'HTTP_ACCEPT' => 'application/json, text/html',
+        ];
+
+        $request = $creator->createFromArray($server);
+
+        self::assertSame(
+            [$server['HTTP_ACCEPT']],
+            $request->getHeader('Accept'),
+        );
     }
 }
